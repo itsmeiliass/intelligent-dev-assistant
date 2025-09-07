@@ -44,9 +44,9 @@ class PatternDetectionService:
         return {
             "factory_pattern": self._detect_factory_pattern,
             "singleton_pattern": self._detect_singleton_pattern,
-            # "strategy_pattern": self._detect_strategy_pattern,  #  RETIRÉ - méthode manquante
-            # "observer_pattern": self._detect_observer_pattern,  #  RETIRÉ - méthode manquante
-            # "decorator_pattern": self._detect_decorator_pattern,  #  RETIRÉ - méthode manquante
+            "strategy_pattern": self._detect_strategy_pattern,
+            "observer_pattern": self._detect_observer_pattern,
+            "decorator_pattern": self._detect_decorator_pattern,
         }
     
     def _initialize_anti_patterns(self) -> Dict[str, callable]:
@@ -59,6 +59,8 @@ class PatternDetectionService:
             "long_method": self._detect_long_method,
         }
     
+    # === PATTERN DETECTION METHODS ===
+    
     def _detect_factory_pattern(self, code: str) -> bool:
         """Détecte le pattern Factory"""
         return "def create_" in code or "class Factory" in code or "Factory(" in code
@@ -67,18 +69,29 @@ class PatternDetectionService:
         """Détecte le pattern Singleton"""
         return "__instance" in code or "Singleton" in code or "get_instance()" in code
     
-    # AJOUTEZ CES MÉTHODES MANQUANTES :
     def _detect_strategy_pattern(self, code: str) -> bool:
-        """Détecte le pattern Strategy (simplifié)"""
-        return "def execute(" in code or "strategy" in code.lower()
+        """Détecte le pattern Strategy"""
+        # Look for strategy interface and multiple implementations
+        has_strategy_interface = re.search(r'class.*Strategy.*:', code) or "def execute(" in code
+        has_multiple_implementations = len(re.findall(r'class.*Impl.*:', code)) >= 2
+        return has_strategy_interface or "strategy" in code.lower()
     
     def _detect_observer_pattern(self, code: str) -> bool:
-        """Détecte le pattern Observer (simplifié)"""
-        return "subscribe" in code or "notify" in code or "observer" in code.lower()
+        """Détecte le pattern Observer"""
+        # Look for subscribe/notify pattern or observer interface
+        has_observer_interface = re.search(r'class.*Observer.*:', code) or "def update(" in code
+        has_subscribe_notify = "subscribe" in code and "notify" in code
+        return has_observer_interface or has_subscribe_notify or "observer" in code.lower()
     
     def _detect_decorator_pattern(self, code: str) -> bool:
-        """Détecte le pattern Decorator (simplifié)"""
-        return "@" in code and "def " in code
+        """Détecte le pattern Decorator"""
+        # Look for decorator classes or Python decorators
+        has_decorator_class = re.search(r'class.*Decorator.*:', code)
+        has_python_decorators = len(re.findall(r'@\w+', code)) > 0
+        has_wrapper_pattern = "def wrapper(" in code and "return wrapper" in code
+        return has_decorator_class or has_python_decorators or has_wrapper_pattern
+    
+    # === ANTI-PATTERN DETECTION METHODS ===
     
     def _detect_god_object(self, code: str) -> bool:
         """Détecte l'anti-pattern God Object"""

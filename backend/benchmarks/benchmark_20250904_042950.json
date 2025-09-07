@@ -1,0 +1,35 @@
+{
+  "timestamp": "2025-09-04T04:28:34.798237",
+  "total_samples": 1,
+  "results": [
+    {
+      "function_name": "calculate_area",
+      "code_length": 62,
+      "timing": {
+        "total_seconds": 76.0217969417572,
+        "documentation_seconds": 38.56732487678528,
+        "test_generation_seconds": 37.454472064971924
+      },
+      "quality_metrics": {
+        "documentation_score": 82.0,
+        "test_score": 100
+      },
+      "success": true
+    }
+  ],
+  "summary": {
+    "documentation": {
+      "average_score": 82.0,
+      "median_score": 82.0,
+      "std_dev_score": 0.0,
+      "average_time_seconds": 38.56732487678528
+    },
+    "test_generation": {
+      "average_score": 100.0,
+      "median_score": 100.0,
+      "std_dev_score": 0.0,
+      "average_time_seconds": 37.454472064971924
+    },
+    "success_rate": 1.0
+  }
+}

@@ -111,15 +111,44 @@ class AdvancedCodeAnalysis:
             import_count = 0
             depth_levels = []
             
+            # Use iterative approach instead of recursive parent traversal
+            def get_tree_depth(node):
+                """Calculate approximate AST depth iteratively"""
+                if not isinstance(node, (ast.FunctionDef, ast.ClassDef, ast.If, ast.For, ast.While)):
+                    return 0
+                
+                depth = 0
+                for child in ast.walk(node):
+                    if isinstance(child, (ast.FunctionDef, ast.ClassDef, ast.If, ast.For, ast.While)):
+                        # Simple depth estimation based on nested structures
+                        current_depth = 0
+                        current = child
+                        while hasattr(current, 'parent') and current.parent:
+                            current_depth += 1
+                            current = current.parent
+                        depth = max(depth, current_depth)
+                return depth
+            
+            # Add parent references for tree traversal
+            for node in ast.walk(tree):
+                for child in ast.iter_child_nodes(node):
+                    child.parent = node
+            
             for node in ast.walk(tree):
                 if isinstance(node, ast.FunctionDef):
                     function_count += 1
+                    depth_levels.append(get_tree_depth(node))
                 elif isinstance(node, ast.ClassDef):
                     class_count += 1
+                    depth_levels.append(get_tree_depth(node))
                 elif isinstance(node, (ast.Import, ast.ImportFrom)):
                     import_count += 1
-                elif hasattr(node, 'lineno'):
-                    depth_levels.append(self._get_node_depth(node))
+                    depth_levels.append(get_tree_depth(node))
+            
+            # Clean up parent references to avoid memory issues
+            for node in ast.walk(tree):
+                if hasattr(node, 'parent'):
+                    delattr(node, 'parent')
             
             return {
                 "function_count": function_count,
@@ -166,12 +195,6 @@ class AdvancedCodeAnalysis:
                 recommendations.append("Add comments and improve code documentation")
         
         return recommendations
-    
-    def _get_node_depth(self, node, depth=0):
-        """Calcule la profondeur d'un nœud AST"""
-        if not hasattr(node, 'parent'):
-            return depth
-        return self._get_node_depth(node.parent, depth + 1)
 
 # Instance globale
 advanced_analysis_service = AdvancedCodeAnalysis()

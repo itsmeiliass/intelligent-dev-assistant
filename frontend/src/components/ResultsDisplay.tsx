@@ -1,0 +1,142 @@
+// src/components/ResultsDisplay.tsx
+import { AnalysisResult } from '../App';
+import AnalysisDisplay from './AnalysisDisplay';
+import PatternDisplay from './PatternDisplay'; // ✅ new import
+
+interface ResultsDisplayProps {
+  results: AnalysisResult[];
+  onClear: () => void;
+}
+
+const styles = {
+  container: {
+    border: '2px solid #e2e8f0',
+    borderRadius: '8px',
+    padding: '1.5rem'
+  },
+  header: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: '1rem',
+    paddingBottom: '1rem',
+    borderBottom: '2px solid #e2e8f0'
+  },
+  title: {
+    fontSize: '1.5rem',
+    fontWeight: 'bold',
+    margin: 0
+  },
+  clearButton: {
+    padding: '0.5rem 1rem',
+    backgroundColor: '#e53e3e',
+    color: 'white',
+    border: 'none',
+    borderRadius: '4px',
+    cursor: 'pointer'
+  },
+  resultItem: {
+    marginBottom: '1.5rem',
+    padding: '1rem',
+    border: '1px solid #ddd',
+    borderRadius: '4px',
+    backgroundColor: '#f7fafc'
+  },
+  resultHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: '0.5rem'
+  },
+  resultType: {
+    fontWeight: 'bold',
+    color: '#3182ce'
+  },
+  resultTime: {
+    fontSize: '0.8rem',
+    color: '#666'
+  },
+  resultContent: {
+    backgroundColor: 'white',
+    padding: '1rem',
+    borderRadius: '4px',
+    border: '1px solid #e2e8f0',
+    overflowX: 'auto' as const,
+    maxHeight: '300px',
+    overflowY: 'auto' as const
+  },
+  emptyState: {
+    textAlign: 'center' as const,
+    color: '#666',
+    fontStyle: 'italic'
+  }
+};
+
+function ResultsDisplay({ results, onClear }: ResultsDisplayProps) {
+  const formatResult = (result: any) => {
+    if (typeof result === 'string') {
+      return result;
+    }
+    return JSON.stringify(result, null, 2);
+  };
+
+  const getResultTitle = (type: string) => {
+    const titles: { [key: string]: string } = {
+      analysis: 'Code Analysis',
+      'advanced-analysis': 'Advanced Analysis',
+      'pattern-detection': 'Pattern Detection',
+      docs: 'Documentation',
+      tests: 'Test Generation',
+      refactor: 'Code Refactoring',
+      explain: 'Code Explanation'
+    };
+    return titles[type] || type;
+  };
+
+  if (results.length === 0) {
+    return (
+      <div style={styles.container}>
+        <div style={styles.header}>
+          <h3 style={styles.title}>Results</h3>
+        </div>
+        <div style={styles.emptyState}>
+          No results yet. Run an analysis to see results here.
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={styles.container}>
+      <div style={styles.header}>
+        <h3 style={styles.title}>Results ({results.length})</h3>
+        <button style={styles.clearButton} onClick={onClear}>
+          Clear All
+        </button>
+      </div>
+
+      {results.map((result, index) => (
+        <div key={index} style={styles.resultItem}>
+          <div style={styles.resultHeader}>
+            <span style={styles.resultType}>{getResultTitle(result.type)}</span>
+            <span style={styles.resultTime}>
+              {result.timestamp.toLocaleTimeString()}
+            </span>
+          </div>
+
+          {result.type === 'pattern-detection' ? (
+            <PatternDisplay result={result.data} />
+          ) : result.type === 'advanced-analysis' ? (
+            <AnalysisDisplay result={result.data} />
+          ) : (
+            <pre style={styles.resultContent}>
+              {formatResult(result.data)}
+            </pre>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default ResultsDisplay;

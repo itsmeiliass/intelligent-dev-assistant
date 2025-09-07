@@ -10,9 +10,9 @@ logger = logging.getLogger(__name__)
 class AIService:
     def __init__(self):
         self.use_ai = False
-        
+        self.api_token = os.getenv("HF_API_TOKEN", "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")
         self.model_id = "itsmeiliass/ida-starcoder2-qlora"
-        self.setup_api()
+      #  self.setup_api()
     
     def setup_api(self):
         """Setup Hugging Face API connection"""
@@ -254,6 +254,88 @@ def test_{function_name}():
             return any(k in output.lower() for k in ['args', 'returns', 'param', 'function', 'description', '"""'])
         else:
             return any(k in output.lower() for k in ['def test', 'assert', 'import pytest', 'import unittest'])
+
+    # -------------------- RULE-BASED REFACTOR & EXPLAIN --------------------
+    def refactor_code(self, code: str, language: str) -> str:
+        """Refactor code with rule-based fallback"""
+        print(f"🔧 Using rule-based refactoring for {language}")
+        return self._refactor_rule_based(code, language)
+    
+    def explain_code(self, code: str, language: str) -> str:
+        """Explain code with rule-based fallback"""
+        print(f"🔍 Using rule-based explanation for {language}")
+        return self._explain_rule_based(code, language)
+
+    def _refactor_rule_based(self, code: str, language: str) -> str:
+        """Rule-based code refactoring"""
+        if language != "python":
+            return code
+        
+        improvements = []
+        lines = code.split('\n')
+        
+        for i, line in enumerate(lines):
+            original_line = line
+            
+            # Simple refactoring rules
+            if ' == True' in line:
+                line = line.replace(' == True', '')
+                improvements.append(f"Line {i+1}: Simplified boolean check")
+            
+            if ' == False' in line:
+                line = line.replace(' == False', ' not ')
+                improvements.append(f"Line {i+1}: Simplified boolean check")
+            
+            if ' != None' in line:
+                line = line.replace(' != None', ' is not None')
+                improvements.append(f"Line {i+1}: Improved None comparison")
+            
+            if ' == None' in line:
+                line = line.replace(' == None', ' is None')
+                improvements.append(f"Line {i+1}: Improved None comparison")
+            
+            if 'len(' in line and ' > 0' in line:
+                line = line.replace(' > 0', '')
+                improvements.append(f"Line {i+1}: Simplified length check")
+            
+            lines[i] = line
+        
+        refactored_code = '\n'.join(lines)
+        
+        # Add improvement comments if any were made
+        if improvements:
+            refactored_code = f"# Refactoring improvements:\n# " + "\n# ".join(improvements) + "\n\n" + refactored_code
+        
+        return refactored_code
+
+    def _explain_rule_based(self, code: str, language: str) -> str:
+        """Rule-based code explanation"""
+        if language != "python":
+            return "Explanation only available for Python code"
+        
+        try:
+            # Basic code analysis
+            lines = [line for line in code.split('\n') if line.strip() and not line.strip().startswith('#')]
+            
+            function_count = sum(1 for line in lines if line.strip().startswith('def '))
+            class_count = sum(1 for line in lines if line.strip().startswith('class '))
+            import_count = sum(1 for line in lines if line.strip().startswith('import ') or line.strip().startswith('from '))
+            
+            explanation = f"This Python code contains {function_count} function(s), {class_count} class(es), and {import_count} import statement(s)."
+            
+            # Detect common patterns
+            if any('for ' in line for line in lines):
+                explanation += " It includes looping constructs."
+            if any('if ' in line for line in lines):
+                explanation += " It contains conditional logic."
+            if any('def ' in line and '__' in line for line in lines):
+                explanation += " It may include special methods (dunder methods)."
+            
+            return explanation
+            
+        except Exception:
+            return "This code performs various operations. For detailed explanation, AI analysis is recommended."
+
 
 # Create global instance
 ai_service = AIService()

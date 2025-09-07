@@ -1,0 +1,63 @@
+/* src/components/Analysis.css */
+.analysis-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.function-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.function-item:last-child {
+  border-bottom: none;
+}
+
+.complexity-badge {
+  padding: 0.25rem 0.5rem;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: bold;
+}
+
+.complexity-low {
+  background-color: #c6f6d5;
+  color: #22543d;
+}
+
+.complexity-medium {
+  background-color: #fefcbf;
+  color: #744210;
+}
+
+.complexity-high {
+  background-color: #fed7d7;
+  color: #742a2a;
+}
+
+.recommendation-item {
+  padding: 0.75rem;
+  background-color: #fffaf0;
+  border-left: 4px solid #ed8936;
+  margin-bottom: 0.5rem;
+  border-radius: 4px;
+}
+
+/* Add to each clickable metric */
+clickable-metric {
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+clickable-metric:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+clickable-metric:active {
+  transform: translateY(0);
+}

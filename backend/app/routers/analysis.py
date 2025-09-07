@@ -14,7 +14,12 @@ async def analyze_python_code(code: dict):
         if 'code' not in code:
             raise HTTPException(status_code=400, detail="No code provided")
         
-        analysis_result = code_analysis_service.parse_python_file(code['code'])
+        # 🔑 Fix escaped newlines issue
+        raw_code = code['code']
+        if isinstance(raw_code, str):
+            raw_code = raw_code.encode('utf-8').decode('unicode_escape')
+
+        analysis_result = code_analysis_service.parse_python_file(raw_code)
         summary = code_analysis_service.get_code_summary(analysis_result)
         
         return {
@@ -25,6 +30,7 @@ async def analyze_python_code(code: dict):
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+
 
 @router.post("/analyze-file")
 async def analyze_code_file(analysis_request: dict):
