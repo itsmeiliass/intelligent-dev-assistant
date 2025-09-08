@@ -82,31 +82,28 @@ function CodeInput({ code, onCodeChange, onError, isLoading }: CodeInputProps) {
   };
 
   const fetchFromGithub = async () => {
-    if (!githubUrl) {
-      onError('Please enter a GitHub URL');
-      return;
-    }
+  if (!githubUrl) {
+    onError('Please enter a GitHub URL');
+    return;
+  }
 
-    try {
-      onError(null);
-      // Use your backend's GitHub endpoint
-      const response = await fetch(`http://localhost:8000/api/github/repo/${encodeURIComponent(githubUrl)}/contents`);
-      
-      if (!response.ok) {
-        throw new Error('Failed to fetch from GitHub');
-      }
+  try {
+    onError(null);
 
-      const data = await response.json();
-      // For simplicity, just get the first file content
-      if (data.length > 0 && data[0].download_url) {
-        const contentResponse = await fetch(data[0].download_url);
-        const content = await contentResponse.text();
-        onCodeChange(content);
-      }
-    } catch (error) {
-      onError('Failed to load from GitHub. Please check the URL.');
-    }
-  };
+    // Convert GitHub "blob" URL → raw URL
+    const rawUrl = githubUrl
+      .replace('github.com', 'raw.githubusercontent.com')
+      .replace('/blob/', '/');
+
+    const response = await fetch(rawUrl);
+    if (!response.ok) throw new Error('Failed to fetch file');
+
+    const content = await response.text();
+    onCodeChange(content);
+  } catch (error) {
+    onError('Failed to load from GitHub. Please check the URL.');
+  }
+};
 
   return (
     <div style={styles.container}>
@@ -173,7 +170,7 @@ function CodeInput({ code, onCodeChange, onError, isLoading }: CodeInputProps) {
             disabled={isLoading}
           />
           <p style={{ fontSize: '0.9rem', color: '#666', marginTop: '0.5rem' }}>
-            Supports: Python, JavaScript, Java, C++, Text files
+            Supports: Python .py , Text files .txt
           </p>
         </div>
       )}
