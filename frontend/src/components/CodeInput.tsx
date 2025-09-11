@@ -170,7 +170,7 @@ function CodeInput({ code, onCodeChange, onError, isLoading }: CodeInputProps) {
             disabled={isLoading}
           />
           <p style={{ fontSize: '0.9rem', color: '#666', marginTop: '0.5rem' }}>
-            Supports: Python .py , Text files .txt
+            Supports: Python .py 
           </p>
         </div>
       )}

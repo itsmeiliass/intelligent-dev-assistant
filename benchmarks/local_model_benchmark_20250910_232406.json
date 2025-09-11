@@ -1,0 +1,41 @@
+{
+  "timestamp": "2025-09-10T23:24:06.012299",
+  "summary": {
+    "gpt2": {
+      "success_rate": 60.0,
+      "avg_generation_time": 6.746921009487576,
+      "avg_quality_score": 24.0,
+      "invalid_cases": 6,
+      "coverage": {
+        "doc": "6/8",
+        "test": "3/7"
+      },
+      "status": "completed"
+    },
+    "starcoder": {
+      "success_rate": 86.66666666666667,
+      "avg_generation_time": 34.01991271972656,
+      "avg_quality_score": 49.333333333333336,
+      "invalid_cases": 2,
+      "coverage": {
+        "doc": "7/8",
+        "test": "6/7"
+      },
+      "status": "completed"
+    },
+    "codebert": {
+      "success_rate": 0.0,
+      "avg_generation_time": 0,
+      "avg_quality_score": 20.0,
+      "invalid_cases": 15,
+      "coverage": {
+        "doc": "0/8",
+        "test": "0/7"
+      },
+      "status": "completed"
+    }
+  },
+  "recommendations": [
+    "Best performing model: starcoder with 86.7% success rate"
+  ]
+}

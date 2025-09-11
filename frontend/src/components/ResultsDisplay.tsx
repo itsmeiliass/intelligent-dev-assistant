@@ -1,7 +1,10 @@
 // src/components/ResultsDisplay.tsx
 import { AnalysisResult } from '../App';
+import BasicAnalysisDisplay from './BasicAnalysisDisplay';
 import AnalysisDisplay from './AnalysisDisplay';
-import PatternDisplay from './PatternDisplay'; // ✅ new import
+import PatternDisplay from './PatternDisplay';
+import TextResponseDisplay from './TextResponseDisplay';
+
 
 interface ResultsDisplayProps {
   results: AnalysisResult[];
@@ -12,7 +15,7 @@ const styles = {
   container: {
     border: '2px solid #e2e8f0',
     borderRadius: '8px',
-    padding: '1.5rem'
+    padding: '1.5rem',
   },
   header: {
     display: 'flex',
@@ -20,12 +23,12 @@ const styles = {
     alignItems: 'center',
     marginBottom: '1rem',
     paddingBottom: '1rem',
-    borderBottom: '2px solid #e2e8f0'
+    borderBottom: '2px solid #e2e8f0',
   },
   title: {
     fontSize: '1.5rem',
     fontWeight: 'bold',
-    margin: 0
+    margin: 0,
   },
   clearButton: {
     padding: '0.5rem 1rem',
@@ -33,28 +36,28 @@ const styles = {
     color: 'white',
     border: 'none',
     borderRadius: '4px',
-    cursor: 'pointer'
+    cursor: 'pointer',
   },
   resultItem: {
     marginBottom: '1.5rem',
     padding: '1rem',
     border: '1px solid #ddd',
     borderRadius: '4px',
-    backgroundColor: '#f7fafc'
+    backgroundColor: '#f7fafc',
   },
   resultHeader: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: '0.5rem'
+    marginBottom: '0.5rem',
   },
   resultType: {
     fontWeight: 'bold',
-    color: '#3182ce'
+    color: '#3182ce',
   },
   resultTime: {
     fontSize: '0.8rem',
-    color: '#666'
+    color: '#666',
   },
   resultContent: {
     backgroundColor: 'white',
@@ -63,13 +66,13 @@ const styles = {
     border: '1px solid #e2e8f0',
     overflowX: 'auto' as const,
     maxHeight: '300px',
-    overflowY: 'auto' as const
+    overflowY: 'auto' as const,
   },
   emptyState: {
     textAlign: 'center' as const,
     color: '#666',
-    fontStyle: 'italic'
-  }
+    fontStyle: 'italic',
+  },
 };
 
 function ResultsDisplay({ results, onClear }: ResultsDisplayProps) {
@@ -82,15 +85,28 @@ function ResultsDisplay({ results, onClear }: ResultsDisplayProps) {
 
   const getResultTitle = (type: string) => {
     const titles: { [key: string]: string } = {
-      analysis: 'Code Analysis',
+      'analysis': 'Code Analysis',
       'advanced-analysis': 'Advanced Analysis',
       'pattern-detection': 'Pattern Detection',
-      docs: 'Documentation',
-      tests: 'Test Generation',
-      refactor: 'Code Refactoring',
-      explain: 'Code Explanation'
+      'docs': 'Documentation Generated',
+      'tests': 'Test Code Generated',
+      'refactor': 'Refactored Code',
+      'explain': 'Code Explanation',
     };
     return titles[type] || type;
+  };
+
+  const getDisplayLanguage = (type: string) => {
+    const languages: { [key: string]: string } = {
+      'docs': 'python',
+      'tests': 'python',
+      'refactor': 'python',
+      'explain': 'text',
+      'analysis': 'json',
+      'advanced-analysis': 'json',
+      'pattern-detection': 'json',
+    };
+    return languages[type] || 'text';
   };
 
   if (results.length === 0) {
@@ -124,14 +140,18 @@ function ResultsDisplay({ results, onClear }: ResultsDisplayProps) {
             </span>
           </div>
 
-          {result.type === 'pattern-detection' ? (
-            <PatternDisplay result={result.data} />
+          {result.type === 'analysis' ? (
+            <BasicAnalysisDisplay result={result.data} />
           ) : result.type === 'advanced-analysis' ? (
             <AnalysisDisplay result={result.data} />
+          ) : result.type === 'pattern-detection' ? (
+            <PatternDisplay result={result.data} />
           ) : (
-            <pre style={styles.resultContent}>
-              {formatResult(result.data)}
-            </pre>
+            <TextResponseDisplay
+              data={result.data}
+              title={getResultTitle(result.type)}
+              language={getDisplayLanguage(result.type)}
+            />
           )}
         </div>
       ))}

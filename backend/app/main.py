@@ -2,6 +2,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import os
+from dotenv import load_dotenv
+from app.routers import auth
+from app.database import init_db
+
+load_dotenv()
 
 # Import routers - TOUS vos routers existants + le nouveau
 from app.routers import github, analysis, docs, tests, refactor, advanced  # ✅ Ajout de 'advanced'
@@ -40,6 +45,7 @@ app.include_router(refactor.router, prefix="/api/refactor", tags=["Refactoring"]
 
 
 app.include_router(advanced.router, prefix="/api/advanced", tags=["Advanced Analysis"])
+app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
 
 
 @app.get("/api/features")
@@ -68,6 +74,8 @@ async def get_metrics():
         "performance": "High"
     }
 
+
+init_db()
 
 if __name__ == "__main__":
     import uvicorn
