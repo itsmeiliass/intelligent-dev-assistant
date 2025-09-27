@@ -1,10 +1,10 @@
-// src/components/ResultsDisplay.tsx
+// src/components/ResultsDisplay.tsx 
 import { AnalysisResult } from '../App';
 import BasicAnalysisDisplay from './BasicAnalysisDisplay';
 import AnalysisDisplay from './AnalysisDisplay';
 import PatternDisplay from './PatternDisplay';
 import TextResponseDisplay from './TextResponseDisplay';
-
+import ExportButton from './ExportButton';
 
 interface ResultsDisplayProps {
   results: AnalysisResult[];
@@ -76,13 +76,6 @@ const styles = {
 };
 
 function ResultsDisplay({ results, onClear }: ResultsDisplayProps) {
-  const formatResult = (result: any) => {
-    if (typeof result === 'string') {
-      return result;
-    }
-    return JSON.stringify(result, null, 2);
-  };
-
   const getResultTitle = (type: string) => {
     const titles: { [key: string]: string } = {
       'analysis': 'Code Analysis',
@@ -126,9 +119,23 @@ function ResultsDisplay({ results, onClear }: ResultsDisplayProps) {
     <div style={styles.container}>
       <div style={styles.header}>
         <h3 style={styles.title}>Results ({results.length})</h3>
-        <button style={styles.clearButton} onClick={onClear}>
-          Clear All
-        </button>
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <ExportButton
+            data={results}
+            filename="code-analysis-report"
+            type="json"
+            disabled={results.length === 0}
+          />
+          <ExportButton
+            data={results}
+            filename="code-analysis-report"
+            type="markdown"
+            disabled={results.length === 0}
+          />
+          <button style={styles.clearButton} onClick={onClear}>
+            Clear All
+          </button>
+        </div>
       </div>
 
       {results.map((result, index) => (

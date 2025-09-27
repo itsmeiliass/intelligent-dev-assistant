@@ -240,7 +240,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
               style={styles.button} 
               onClick={handleEnterAsGuest}
             >
-              <span>🚀</span> Continue as Guest →
+              <span>🚀</span> Continue as Guest 
             </button>
 
             <button 

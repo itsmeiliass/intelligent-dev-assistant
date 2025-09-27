@@ -1,5 +1,6 @@
-// src/components/Header.tsx - UPDATED
+// src/components/Header.tsx - UPDATED WITH HISTORY BUTTON
 import React, { useState } from 'react';
+import ThemeToggle from './ThemeToggle';
 
 interface HeaderProps {
   showHomeButton?: boolean;
@@ -13,6 +14,7 @@ interface HeaderProps {
   } | null;
   onLogin?: () => void;
   onLogout?: () => void;
+  onShowHistory?: () => void;  // ADD THIS PROP
 }
 
 const styles = {
@@ -56,6 +58,16 @@ const styles = {
     fontSize: '1rem',
     cursor: 'pointer',
     transition: 'background 0.2s ease',
+  },
+  historyButton: {
+    padding: '0.5rem 1rem',
+    borderRadius: '8px',
+    border: '1px solid #e2e8f0',
+    backgroundColor: 'white',
+    color: '#3182ce',
+    fontSize: '1rem',
+    cursor: 'pointer',
+    transition: 'all 0.2s ease',
   },
   loginButton: {
     padding: '0.5rem 1rem',
@@ -138,7 +150,8 @@ const Header: React.FC<HeaderProps> = ({
   onHomeClick, 
   user, 
   onLogin, 
-  onLogout 
+  onLogout,
+  onShowHistory  // ADD THIS PROP
 }) => {
   const [showDropdown, setShowDropdown] = useState(false);
 
@@ -160,6 +173,28 @@ const Header: React.FC<HeaderProps> = ({
       </div>
       
       <div style={styles.buttonsContainer}>
+        {/* ADD THEME TOGGLE */}
+        <ThemeToggle />
+        
+        {/* ADD HISTORY BUTTON FOR LOGGED-IN USERS */}
+        {user && (
+          <button
+            style={styles.historyButton}
+            onClick={onShowHistory}
+            onMouseOver={(e) => {
+              e.currentTarget.style.backgroundColor = '#ebf8ff';
+              e.currentTarget.style.borderColor = '#3182ce';
+            }}
+            onMouseOut={(e) => {
+              e.currentTarget.style.backgroundColor = 'white';
+              e.currentTarget.style.borderColor = '#e2e8f0';
+            }}
+            title="View analysis history"
+          >
+            📚 History
+          </button>
+        )}
+
         {showHomeButton && onHomeClick && (
           <button
             style={styles.homeButton}

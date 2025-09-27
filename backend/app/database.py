@@ -2,6 +2,7 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from app.models.user import Base
+from app.models.history import Base as HistoryBase
 import os
 
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:123@localhost:5433/ida_db")
@@ -18,3 +19,4 @@ def get_db():
 
 def init_db():
     Base.metadata.create_all(bind=engine)
+    HistoryBase.metadata.create_all(bind=engine)  # Add this line
