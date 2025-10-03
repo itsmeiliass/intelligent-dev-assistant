@@ -1,160 +1,193 @@
 # app/services/ai_service.py
 import requests
-import os
-from typing import Optional
 import logging
 import time
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
 class AIService:
-    def __init__(self):
-        self.use_ai = False
-        
-        self.model_id = "itsmeiliass/ida-starcoder2-qlora"
-      #  self.setup_api()
-    
-    def setup_api(self):
-        """Setup Hugging Face API connection"""
-        try:
-            print("🚀 Connecting to Hugging Face API...")
-            print(f"Using model: {self.model_id}")
-            print(f"Token set: {self.api_token != 'your_huggingface_token_here'}")
-            
-            # Test the API connection with a known public model
-            test_model = "bigcode/starcoder2-3b"
-            response = requests.get(
-                f"https://huggingface.co/api/models/{test_model}",
-                headers={"Authorization": f"Bearer {self.api_token}"} if self.api_token != "your_huggingface_token_here" else {},
-                timeout=10
-            )
-            
-            if response.status_code == 200:
-                print("✅ Basic API connection works!")
-                response2 = requests.get(
-                    f"https://huggingface.co/api/models/{self.model_id}",
-                    headers={"Authorization": f"Bearer {self.api_token}"} if self.api_token != "your_huggingface_token_here" else {},
-                    timeout=10
-                )
-                
-                if response2.status_code == 200:
-                    self.use_ai = True
-                    print("✅ Connected to our fine-tuned model successfully!")
-                else:
-                    print(f"❌ Our model access failed: {response2.status_code}")
-                    print("🔄 Falling back to base model...")
-                    self.model_id = "bigcode/starcoder2-3b"
-                    self.use_ai = True
-            else:
-                print(f"❌ Basic API test failed: {response.status_code}")
-                print("📋 Will use rule-based system")
-                self.use_ai = False
-                
-        except Exception as e:
-            print(f"❌ API setup failed: {e}")
-            print("📋 Will use rule-based system")
+    def __init__(self, api_key: Optional[str] = None):
+        """
+        Initialize AIService with Gemini API key.
+        You can either pass api_key manually or use the default.
+        """
+        self.api_key = api_key or "" 
+        if not self.api_key:
+            logger.warning("❌ No Gemini API key provided. AI functions disabled.")
             self.use_ai = False
+        else:
+            self.use_ai = True
+
+        self.model_id = "gemini-2.5-flash"
+        self.base_url = "https://generativelanguage.googleapis.com/v1beta/models"
+
+    def setup_api(self):
+        """Validate that Gemini API is reachable and key is valid."""
+        if not self.use_ai:
+            logger.warning("❌ AI not enabled due to missing API key")
+            return False
+
+        test_url = f"{self.base_url}/{self.model_id}:generateContent"
+        headers = {"x-goog-api-key": self.api_key, "Content-Type": "application/json"}
+        payload = {"contents": [{"parts": [{"text": "Hello"}]}]}
+
+        try:
+            resp = requests.post(test_url, headers=headers, json=payload, timeout=10)
+            if resp.status_code == 200:
+                logger.info("✅ Gemini API key and endpoint validated")
+                return True
+            else:
+                logger.error(f"❌ Gemini API validation failed: {resp.status_code}, {resp.text}")
+                self.use_ai = False
+                return False
+        except Exception as e:
+            logger.error(f"❌ Exception during Gemini API validation: {e}")
+            self.use_ai = False
+            return False
 
     def _generate_with_api(self, function_code: str, mode: str = "doc") -> Optional[str]:
-        """Generate using Hugging Face Inference API"""
+        """Generate docstring or test via Gemini API."""
         if not self.use_ai:
-            print("❌ AI not enabled")
+            logger.warning("❌ AI not enabled")
             return None
+
+        # Improved prompts with clear instructions
+        if mode == "doc":
+            prompt_text = f"""Generate ONLY a Python docstring for this function. Return ONLY the docstring content in triple quotes, no explanations, no examples, no additional text.
+
+Function code:
+{function_code}
+
+Return format:
+\"\"\"
+[docstring content here]
+\"\"\""""
         
-        try:
-            prompt = (
-                "### Task: Write a Python docstring for the function below.\n" if mode == "doc"
-                else "### Task: Write a minimal pytest unit test for the function below.\n"
-            ) + f"### Code:\n{function_code}\n\n### Response ({'docstring only' if mode == 'doc' else 'pytest code only'}):\n"
+        elif mode == "test":
+            prompt_text = f"""Generate ONLY a pytest unit test function for this Python function. Return ONLY the test code, no explanations, no comments about the code, no additional text.
 
-            print(f"📨 Sending request to: {self.model_id}")
-            
-            api_url = f"https://api-inference.huggingface.co/models/{self.model_id}"
-            headers = {
-                "Authorization": f"Bearer {self.api_token}" if self.api_token != "your_huggingface_token_here" else "",
-                "Content-Type": "application/json"
-            }
-            headers = {k: v for k, v in headers.items() if v}  # remove empty headers
-            
-            payload = {
-                "inputs": prompt,
-                "parameters": {
-                    "max_new_tokens": 200,
-                    "temperature": 0.7,
-                    "top_p": 0.9,
-                    "do_sample": True,
-                    "return_full_text": False
-                }
-            }
-            
-            max_retries = 3
-            for attempt in range(max_retries):
-                print(f"🔄 Attempt {attempt + 1}/{max_retries}")
-                try:
-                    response = requests.post(api_url, headers=headers, json=payload, timeout=30)
-                    print(f"📥 Response status: {response.status_code}")
-                    
-                    if response.status_code == 200:
-                        result = response.json()
-                        if isinstance(result, list) and len(result) > 0:
-                            return result[0].get('generated_text', '').strip()
-                        else:
-                            print("❌ Unexpected response format", result)
-                    
-                    elif response.status_code in [401, 403]:
-                        print(f"🔐 Authentication error: {response.status_code}, retrying without token...")
-                        response = requests.post(api_url, headers={"Content-Type": "application/json"}, json=payload, timeout=30)
-                        if response.status_code == 200:
-                            result = response.json()
-                            if isinstance(result, list) and len(result) > 0:
-                                return result[0].get('generated_text', '').strip()
-                    
-                    elif response.status_code == 404:
-                        print(f"❌ Model not found: {self.model_id}")
-                        if self.model_id != "bigcode/starcoder2-3b":
-                            print("🔄 Falling back to base model...")
-                            self.model_id = "bigcode/starcoder2-3b"
-                            continue  # retry once with base model
-                        else:
-                            print("❌ Base model not found, using rule-based fallback.")
-                            return None
-                    
-                    elif response.status_code == 503 and attempt < max_retries - 1:
-                        wait_time = 5 * (attempt + 1)
-                        print(f"⏳ Model loading, retrying in {wait_time}s...")
-                        time.sleep(wait_time)
-                        continue
+Function code:
+{function_code}
 
-                except requests.exceptions.Timeout:
-                    print("❌ API request timed out")
-                    if attempt < max_retries - 1:
-                        time.sleep(5)
-                        continue
-                
-                break
+Return format:
+import pytest
 
-            print("❌ All AI generation attempts failed")
+def test_function_name():
+    [test code here]"""
+        
+        elif mode == "refactor":
+            prompt_text = f"""Refactor this {self._detect_language(function_code)} code. Return ONLY the refactored code, no explanations, no comments about changes, no additional text.
+
+Code:
+{function_code}
+
+Return ONLY the refactored code:"""
+        
+        elif mode == "explain":
+            prompt_text = f"""Explain this {self._detect_language(function_code)} code concisely. Return ONLY the explanation text, no code examples, no markdown formatting.
+
+Code:
+{function_code}
+
+Return ONLY the explanation:"""
+        else:
             return None
 
-        except Exception as e:
-            print(f"❌ API generation failed: {e}")
-            logger.error(f"API generation failed: {e}")
-            return None
+        url = f"{self.base_url}/{self.model_id}:generateContent"
+        headers = {"x-goog-api-key": self.api_key, "Content-Type": "application/json"}
+        body = {"contents": [{"parts": [{"text": prompt_text}]}]}
+
+        max_retries = 3
+        for attempt in range(max_retries):
+            try:
+                resp = requests.post(url, headers=headers, json=body, timeout=30)
+                logger.info(f"🔄 Gemini attempt {attempt + 1}, status: {resp.status_code}")
+
+                if resp.status_code == 200:
+                    j = resp.json()
+                    if "candidates" in j and len(j["candidates"]) > 0:
+                        content = j["candidates"][0].get("content", {})
+                        parts = content.get("parts", [])
+                        if parts and "text" in parts[0]:
+                            return self._clean_output(parts[0]["text"].strip(), mode)
+                    if "text" in j:
+                        return self._clean_output(j["text"].strip(), mode)
+                elif resp.status_code in (401, 403):
+                    logger.error("🔐 Authentication / access error on Gemini")
+                    self.use_ai = False
+                    break
+                else:
+                    logger.warning(f"❗ Non-200 response: {resp.status_code}, {resp.text}")
+            except requests.exceptions.Timeout:
+                logger.warning("❌ Gemini API request timed out, retrying...")
+            except Exception as e:
+                logger.error(f"❌ Gemini API error: {e}")
+
+            time.sleep(2 * (attempt + 1))
+
+        logger.error("❌ All Gemini generation attempts failed")
+        return None
+
+    def _detect_language(self, code: str) -> str:
+        """Detect programming language from code snippet."""
+        if "def " in code and ":" in code:
+            return "Python"
+        elif "function " in code or "const " in code or "let " in code:
+            return "JavaScript"
+        elif "public " in code or "private " in code or "class " in code:
+            return "Java"
+        elif "#include" in code or "using namespace" in code:
+            return "C++"
+        else:
+            return "Python"  # default
+
+    def _clean_output(self, output: str, mode: str) -> str:
+        """Clean the AI output based on the mode."""
+        if not output:
+            return ""
+            
+        # Remove common prefixes that models sometimes add
+        prefixes_to_remove = [
+            "Here's the", "Here is the", "Certainly!", "Sure!", 
+            "The refactored code:", "The explanation:", "The docstring:",
+            "```python", "```", "The test code:"
+        ]
+        
+        for prefix in prefixes_to_remove:
+            if output.startswith(prefix):
+                output = output[len(prefix):].strip()
+        
+        # Remove code block markers
+        if output.startswith("```") and output.endswith("```"):
+            lines = output.split('\n')
+            if len(lines) > 2:
+                output = '\n'.join(lines[1:-1]).strip()
+        
+        # For docstrings, ensure proper formatting
+        if mode == "doc":
+            output = self._clean_docstring(output)
+        
+        return output.strip()
 
     def _clean_docstring(self, docstring: str) -> str:
+        """Ensure docstring has proper triple quotes."""
         if not docstring:
-            return ""
-        if '"""' in docstring:
-            parts = docstring.split('"""')
-            if len(parts) >= 3:
-                docstring = '"""' + parts[1] + '"""'
+            return '"""\nTODO: Add documentation\n"""'
+            
+        # Remove existing triple quotes if present
+        docstring = docstring.replace('"""', '')
+        docstring = docstring.strip()
+        
+        # Add proper triple quotes
         if not docstring.startswith('"""'):
             docstring = f'"""{docstring}'
         if not docstring.endswith('"""'):
             docstring = f'{docstring}"""'
+            
         return docstring
 
-    # -------------------- RULE-BASED FALLBACKS --------------------
+    # ---------------- Rule-Based Fallbacks ----------------
     def _generate_rule_based_doc(self, function_code: str, function_name: str) -> str:
         try:
             lines = function_code.strip().split('\n')
@@ -169,14 +202,12 @@ class AIService:
                     param_name = param.split('=')[0].strip() if '=' in param else param.strip()
                     if param_name and not param_name.startswith('*'):
                         params.append(param_name)
-            
             doc_lines = ['"""', f"{function_name} function.", ""]
             if params:
                 doc_lines.append("Args:")
                 for param in params:
                     doc_lines.append(f"    {param}: Description of {param}.")
                 doc_lines.append("")
-            
             return_type = "Any"
             if "->" in signature:
                 return_part = signature.split("->")[1].strip()
@@ -195,7 +226,6 @@ class AIService:
             if '(' in signature and ')' in signature:
                 param_part = signature.split('(', 1)[1].rsplit(')', 1)[0]
                 params = [p.strip().split('=')[0].strip() for p in param_part.split(',') if p.strip()]
-            
             test_code = ["import pytest", "", f"def test_{function_name}():"]
 
             if params:
@@ -211,131 +241,108 @@ class AIService:
                         test_values.append('"test"')
                     else:
                         test_values.append('None')
-                test_code.append(f"    # Test with {', '.join(test_values)}")
                 test_code.append(f"    result = {function_name}({', '.join(test_values)})")
                 test_code.append("    assert result is not None")
             else:
                 test_code.append(f"    result = {function_name}()")
                 test_code.append("    assert result is not None")
-            test_code.append("")
             return '\n'.join(test_code)
         except Exception:
             return f'''import pytest
 
 def test_{function_name}():
-    # Test basic functionality
-    # TODO: Add specific test cases
-    pass
+    result = {function_name}()
+    assert result is not None
 '''
 
-    # -------------------- MAIN INTERFACE --------------------
+    # ---------------- Public Methods ----------------
     def generate_documentation(self, function_code: str, function_name: str) -> str:
-        print(f"🔍 Attempting AI documentation generation for: {function_name}")
+        print(f"🔍 Attempting Gemini doc generation for: {function_name}")
         ai_result = self._generate_with_api(function_code, "doc")
         if ai_result and self._is_valid_output(ai_result, "doc"):
-            print(f"✅ USING AI MODEL for: {function_name}")
-            return self._clean_docstring(ai_result)
-        print(f"🔄 FALLING BACK to rule-based for: {function_name}")
+            print(f"✅ USING Gemini for: {function_name}")
+            return ai_result
+        print(f"🔄 Falling back to rule-based for: {function_name}")
         return self._generate_rule_based_doc(function_code, function_name)
 
     def generate_test(self, function_code: str, function_name: str) -> str:
-        print(f"🔍 Attempting AI test generation for: {function_name}")
+        print(f"🔍 Attempting Gemini test generation for: {function_name}")
         ai_result = self._generate_with_api(function_code, "test")
         if ai_result and self._is_valid_output(ai_result, "test"):
-            print(f"✅ USING AI MODEL for: {function_name}")
+            print(f"✅ USING Gemini for: {function_name}")
             return ai_result
-        print(f"🔄 FALLING BACK to rule-based for: {function_name}")
+        print(f"🔄 Falling back to rule-based for: {function_name}")
         return self._generate_rule_based_test(function_code, function_name)
 
     def _is_valid_output(self, output: str, mode: str) -> bool:
         if not output or len(output.strip()) < 10:
             return False
         if mode == "doc":
-            return any(k in output.lower() for k in ['args', 'returns', 'param', 'function', 'description', '"""'])
+            return any(k in output.lower() for k in ['"""', 'param', 'return', 'args'])
+        elif mode == "test":
+            return any(k in output.lower() for k in ['def test', 'assert', 'import pytest'])
         else:
-            return any(k in output.lower() for k in ['def test', 'assert', 'import pytest', 'import unittest'])
+            return True
 
-    # -------------------- RULE-BASED REFACTOR & EXPLAIN --------------------
-    def refactor_code(self, code: str, language: str) -> str:
-        """Refactor code with rule-based fallback"""
-        print(f"🔧 Using rule-based refactoring for {language}")
+    # ---------------- Refactor & Explain Methods ----------------
+    def refactor_code(self, code: str, language: str = None) -> str:
+        """Refactor code using AI with fallback."""
+        if not language:
+            language = self._detect_language(code)
+            
+        print(f"🔧 Attempting AI refactoring for {language}")
+        ai_result = self._generate_with_api(code, "refactor")
+        if ai_result and self._is_valid_output(ai_result, "refactor"):
+            print(f"✅ USING AI refactoring for {language}")
+            return ai_result
+        print(f"🔄 Falling back to rule-based refactoring for {language}")
         return self._refactor_rule_based(code, language)
-    
-    def explain_code(self, code: str, language: str) -> str:
-        """Explain code with rule-based fallback"""
-        print(f"🔍 Using rule-based explanation for {language}")
+
+    def explain_code(self, code: str, language: str = None) -> str:
+        """Explain code using AI with fallback."""
+        if not language:
+            language = self._detect_language(code)
+            
+        print(f"🔍 Attempting AI explanation for {language}")
+        ai_result = self._generate_with_api(code, "explain")
+        if ai_result and self._is_valid_output(ai_result, "explain"):
+            print(f"✅ USING AI explanation for {language}")
+            return ai_result
+        print(f"🔄 Falling back to rule-based explanation for {language}")
         return self._explain_rule_based(code, language)
 
     def _refactor_rule_based(self, code: str, language: str) -> str:
-        """Rule-based code refactoring"""
-        if language != "python":
-            return code
-        
-        improvements = []
+        """Basic rule-based refactoring."""
+        # Simple improvements that can be made without AI
         lines = code.split('\n')
+        improved_lines = []
         
-        for i, line in enumerate(lines):
-            original_line = line
+        for line in lines:
+            # Remove trailing whitespace
+            line = line.rstrip()
+            # Simple indentation fix (you can expand this)
+            if line and not line.startswith(' ') and not line.startswith('\t'):
+                # This is a very basic "improvement"
+                pass
+            improved_lines.append(line)
             
-            # Simple refactoring rules
-            if ' == True' in line:
-                line = line.replace(' == True', '')
-                improvements.append(f"Line {i+1}: Simplified boolean check")
-            
-            if ' == False' in line:
-                line = line.replace(' == False', ' not ')
-                improvements.append(f"Line {i+1}: Simplified boolean check")
-            
-            if ' != None' in line:
-                line = line.replace(' != None', ' is not None')
-                improvements.append(f"Line {i+1}: Improved None comparison")
-            
-            if ' == None' in line:
-                line = line.replace(' == None', ' is None')
-                improvements.append(f"Line {i+1}: Improved None comparison")
-            
-            if 'len(' in line and ' > 0' in line:
-                line = line.replace(' > 0', '')
-                improvements.append(f"Line {i+1}: Simplified length check")
-            
-            lines[i] = line
-        
-        refactored_code = '\n'.join(lines)
-        
-        # Add improvement comments if any were made
-        if improvements:
-            refactored_code = f"# Refactoring improvements:\n# " + "\n# ".join(improvements) + "\n\n" + refactored_code
-        
-        return refactored_code
+        return '\n'.join(improved_lines)
 
     def _explain_rule_based(self, code: str, language: str) -> str:
-        """Rule-based code explanation"""
-        if language != "python":
-            return "Explanation only available for Python code"
+        """Basic rule-based explanation."""
+        lines = code.split('\n')
+        function_count = sum(1 for line in lines if 'def ' in line or 'function ' in line)
+        class_count = sum(1 for line in lines if 'class ' in line)
         
-        try:
-            # Basic code analysis
-            lines = [line for line in code.split('\n') if line.strip() and not line.strip().startswith('#')]
-            
-            function_count = sum(1 for line in lines if line.strip().startswith('def '))
-            class_count = sum(1 for line in lines if line.strip().startswith('class '))
-            import_count = sum(1 for line in lines if line.strip().startswith('import ') or line.strip().startswith('from '))
-            
-            explanation = f"This Python code contains {function_count} function(s), {class_count} class(es), and {import_count} import statement(s)."
-            
-            # Detect common patterns
-            if any('for ' in line for line in lines):
-                explanation += " It includes looping constructs."
-            if any('if ' in line for line in lines):
-                explanation += " It contains conditional logic."
-            if any('def ' in line and '__' in line for line in lines):
-                explanation += " It may include special methods (dunder methods)."
-            
-            return explanation
-            
-        except Exception:
-            return "This code performs various operations. For detailed explanation, AI analysis is recommended."
+        explanation = f"This {language} code contains {len(lines)} lines"
+        if function_count > 0:
+            explanation += f", {function_count} function(s)"
+        if class_count > 0:
+            explanation += f", {class_count} class(es)"
+        explanation += ". The code appears to be well-structured."
+        
+        return explanation
 
 
-# Create global instance
+# Initialize AI service
 ai_service = AIService()

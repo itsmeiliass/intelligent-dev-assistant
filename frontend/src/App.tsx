@@ -10,6 +10,7 @@ import Footer from './components/Footer';
 import LandingPage from './components/LandingPage';
 import AuthCallback from './components/AuthCallback';
 import HistoryPanel from './components/HistoryPanel';
+import FAQSection from './components/FAQSection';
 
 export interface AnalysisResult {
   type: string;
@@ -26,6 +27,7 @@ export interface HistoryItem {
   created_at: string;
 }
 
+// CSS styles for the new FAQ layout
 const styles = (theme: 'light' | 'dark') => ({
   container: {
     padding: 0,
@@ -60,7 +62,36 @@ const styles = (theme: 'light' | 'dark') => ({
     gap: '0.5rem',
     boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)',
   },
+  navTabs: {
+    display: 'flex',
+    gap: '1rem',
+    marginBottom: '2rem',
+    borderBottom: `1px solid ${theme === 'light' ? '#e2e8f0' : '#4a5568'}`,
+    padding: '0 2rem',
+    justifyContent: 'center',
+  },
+  navTab: {
+    padding: '0.75rem 1.5rem',
+    border: 'none',
+    background: 'none',
+    cursor: 'pointer',
+    fontSize: '1rem',
+    fontWeight: '500',
+    borderRadius: '8px 8px 0 0',
+    transition: 'all 0.2s ease',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.5rem',
+  },
+  activeNavTab: {
+    borderBottom: `3px solid ${theme === 'light' ? '#3182ce' : '#63b3ed'}`,
+    color: theme === 'light' ? '#3182ce' : '#63b3ed',
+    backgroundColor: theme === 'light' ? '#ebf8ff' : '#2a4365',
+  },
 });
+
+// Define the different app views
+type AppView = 'analyzer' | 'faq';
 
 function AppContent() {
   const [code, setCode] = useState<string>('');
@@ -69,11 +100,11 @@ function AppContent() {
   const [error, setError] = useState<string | null>(null);
   const [showLanding, setShowLanding] = useState<boolean>(true);
   const [showHistory, setShowHistory] = useState<boolean>(false);
+  const [currentView, setCurrentView] = useState<AppView>('analyzer');
 
   const { user, token, login, logout } = useAuth();
   const { theme } = useTheme();
 
-  // Add a new analysis result and save to history if logged in
   const addResult = async (type: string, data: any) => {
     const timestamp = new Date();
     setResults(prev => [...prev, { type, data, timestamp }]);
@@ -113,7 +144,6 @@ function AppContent() {
 
   const toggleHistory = () => setShowHistory(prev => !prev);
 
-  // Load a history item into the editor and results
   const handleLoadHistoryItem = (item: HistoryItem) => {
     setCode(item.code_snippet);
     setResults([{
@@ -122,7 +152,6 @@ function AppContent() {
       timestamp: new Date(item.created_at)
     }]);
 
-    // Scroll to results section
     setTimeout(() => {
       const resultsElement = document.getElementById('results-section');
       if (resultsElement) {
@@ -141,6 +170,81 @@ function AppContent() {
     );
   }
 
+  // Render different content based on current view
+  const renderCurrentView = () => {
+    switch (currentView) {
+      case 'faq':
+        return <FAQSection />;
+      case 'analyzer':
+      default:
+        return (
+          <>
+            {user && showHistory && (
+              <HistoryPanel 
+                isOpen={showHistory}
+                onClose={() => setShowHistory(false)}
+                onLoadHistoryItem={handleLoadHistoryItem}
+              />
+            )}
+
+            {error && (
+              <div style={styles(theme).errorBox}>
+                <span style={{ fontSize: '1.2rem' }}>⚠️</span>
+                <span>{error}</span>
+              </div>
+            )}
+
+            {!user && (
+              <div style={{
+                backgroundColor: theme === 'light' ? '#ebf8ff' : '#2a4365',
+                padding: '1rem',
+                borderRadius: '8px',
+                border: `1px solid ${theme === 'light' ? '#90cdf4' : '#3182ce'}`,
+                margin: '1rem 2rem',
+                textAlign: 'center',
+                color: theme === 'light' ? '#2d3748' : '#e2e8f0'
+              }}>
+                <strong>Guest Mode:</strong> You're using the app without an account. 
+                <button
+                  onClick={login}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: theme === 'light' ? '#3182ce' : '#63b3ed',
+                    cursor: 'pointer',
+                    textDecoration: 'underline',
+                    marginLeft: '0.5rem'
+                  }}
+                >
+                  Sign in
+                </button> to save your history and access more features.
+              </div>
+            )}
+
+            <div style={styles(theme).main}>
+              <CodeInput 
+                code={code}
+                onCodeChange={setCode}
+                onError={setError}
+                isLoading={isLoading}
+              />
+              <FeatureButtons 
+                code={code}
+                onResult={addResult}
+                onError={setError}
+                isLoading={isLoading}
+                setIsLoading={setIsLoading}
+              />
+              <ResultsDisplay 
+                results={results}
+                onClear={clearResults}
+              />
+            </div>
+          </>
+        );
+    }
+  };
+
   return (
     <div style={styles(theme).container}>
       <Header 
@@ -152,70 +256,37 @@ function AppContent() {
         onShowHistory={toggleHistory}
       />
 
-      {/* History Panel */}
-      {user && showHistory && (
-        <HistoryPanel 
-          isOpen={showHistory}
-          onClose={() => setShowHistory(false)}
-          onLoadHistoryItem={handleLoadHistoryItem}
-        />
-      )}
-
-      {/* Error Display */}
-      {error && (
-        <div style={styles(theme).errorBox}>
-          <span style={{ fontSize: '1.2rem' }}>⚠️</span>
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Guest Notice */}
-      {!user && (
-        <div style={{
-          backgroundColor: '#ebf8ff',
-          padding: '1rem',
-          borderRadius: '8px',
-          border: '1px solid #90cdf4',
-          margin: '1rem 2rem',
-          textAlign: 'center'
-        }}>
-          <strong>Guest Mode:</strong> You're using the app without an account. 
-          <button
-            onClick={login}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#3182ce',
-              cursor: 'pointer',
-              textDecoration: 'underline',
-              marginLeft: '0.5rem'
-            }}
-          >
-            Sign in
-          </button> to save your history and access more features.
-        </div>
-      )}
-
-      {/* Main Content */}
-      <div style={styles(theme).main}>
-        <CodeInput 
-          code={code}
-          onCodeChange={setCode}
-          onError={setError}
-          isLoading={isLoading}
-        />
-        <FeatureButtons 
-          code={code}
-          onResult={addResult}
-          onError={setError}
-          isLoading={isLoading}
-          setIsLoading={setIsLoading}
-        />
-        <ResultsDisplay 
-          results={results}
-          onClear={clearResults}
-        />
+      {/* Navigation Tabs */}
+      <div style={styles(theme).navTabs}>
+        <button
+          style={{
+            ...styles(theme).navTab,
+            ...(currentView === 'analyzer' ? styles(theme).activeNavTab : {}),
+            color: currentView === 'analyzer' 
+              ? (theme === 'light' ? '#3182ce' : '#63b3ed')
+              : (theme === 'light' ? '#4a5568' : '#a0aec0')
+          }}
+          onClick={() => setCurrentView('analyzer')}
+        >
+          <span>🚀</span>
+          Code Analyzer
+        </button>
+        <button
+          style={{
+            ...styles(theme).navTab,
+            ...(currentView === 'faq' ? styles(theme).activeNavTab : {}),
+            color: currentView === 'faq' 
+              ? (theme === 'light' ? '#3182ce' : '#63b3ed')
+              : (theme === 'light' ? '#4a5568' : '#a0aec0')
+          }}
+          onClick={() => setCurrentView('faq')}
+        >
+          <span>❓</span>
+          FAQ & Help
+        </button>
       </div>
+
+      {renderCurrentView()}
 
       <Footer />
     </div>

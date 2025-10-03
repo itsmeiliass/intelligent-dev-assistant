@@ -13,21 +13,14 @@ class AdvancedCodeAnalysis:
         self.metrics_history = {}
 
     def analyze_code_quality(self, code: str, language: str = "python") -> Dict[str, Any]:
-        """
-        Analyse avancée de la qualité du code avec multiples métriques
-        """
         if language != "python":
             return {"error": "Advanced analysis currently only supports Python"}
 
         try:
-            # Analyse Radon
             complexity_analysis = self._radon_analysis(code)
-            # Analyse Lizard
             lizard_analysis = self._lizard_analysis(code)
-            # Analyse AST personnalisée
             ast_analysis = self._ast_analysis(code)
 
-            # Score composite de qualité
             quality_score = self._calculate_quality_score(
                 complexity_analysis,
                 lizard_analysis,
@@ -41,7 +34,8 @@ class AdvancedCodeAnalysis:
                 "ast_metrics": ast_analysis,
                 "recommendations": self._generate_recommendations(
                     complexity_analysis,
-                    lizard_analysis
+                    lizard_analysis,
+                    ast_analysis
                 )
             }
 
@@ -49,7 +43,6 @@ class AdvancedCodeAnalysis:
             return {"error": f"Advanced analysis failed: {str(e)}"}
 
     def _radon_analysis(self, code: str) -> Dict[str, Any]:
-        """Analyse avec Radon"""
         try:
             complexities = cc_visit(code)
             cc_scores = [c.complexity for c in complexities]
@@ -75,7 +68,6 @@ class AdvancedCodeAnalysis:
             return {"error": f"Radon analysis failed: {str(e)}"}
 
     def _lizard_analysis(self, code: str) -> Dict[str, Any]:
-        """Analyse avec Lizard"""
         try:
             analysis = lizard.analyze_file.analyze_source_code("temp.py", code)
 
@@ -98,7 +90,6 @@ class AdvancedCodeAnalysis:
             return {"error": f"Lizard analysis failed: {str(e)}"}
 
     def _ast_analysis(self, code: str) -> Dict[str, Any]:
-        """Analyse AST personnalisée"""
         try:
             tree = ast.parse(code)
 
@@ -108,7 +99,6 @@ class AdvancedCodeAnalysis:
             depth_levels = []
 
             def get_depth(node, current=0):
-                """Recursively calculate maximum depth of nested structures"""
                 max_depth = current
                 for child in ast.iter_child_nodes(node):
                     if isinstance(child, (ast.FunctionDef, ast.ClassDef, ast.If, ast.For, ast.While)):
@@ -136,37 +126,58 @@ class AdvancedCodeAnalysis:
         except Exception as e:
             return {"error": f"AST analysis failed: {str(e)}"}
 
-    def _calculate_quality_score(self, radon_metrics: Dict, lizard_metrics: Dict, ast_metrics: Dict) -> float:
-        """Calcule un score de qualité composite"""
+    def _calculate_quality_score(self, radon_metrics, lizard_metrics, ast_metrics):
         score = 100.0
 
-        if "cyclomatic_complexity" in radon_metrics:
-            avg_complexity = radon_metrics["cyclomatic_complexity"].get("average", 0)
-            if avg_complexity > 10:
-                score -= (avg_complexity - 10) * 2
+        avg_cc = radon_metrics.get("cyclomatic_complexity", {}).get("average", 0)
+        max_cc = radon_metrics.get("cyclomatic_complexity", {}).get("max", 0)
+        mi = radon_metrics.get("maintainability_index", 100)
+        avg_nloc = lizard_metrics.get("average_nloc", 0)
+        max_depth = ast_metrics.get("max_depth", 0)
 
-        if "maintainability_index" in radon_metrics:
-            mi = radon_metrics["maintainability_index"]
-            if mi > 85:
-                score += 5
-            elif mi < 65:
-                score -= (65 - mi) * 2
+        if avg_cc > 10:
+            score -= (avg_cc - 10) * 2
+        if max_cc > 15:
+            score -= (max_cc - 15) * 1.5
+
+        if mi < 70:
+            score -= (70 - mi) * 1.5
+        elif mi > 85:
+            score += 3
+
+        if avg_nloc > 20:
+            score -= (avg_nloc - 20) * 0.5
+
+        if max_depth > 3:
+            score -= (max_depth - 3) * 2
 
         return max(min(score, 100), 0)
 
-    def _generate_recommendations(self, radon_metrics: Dict, lizard_metrics: Dict) -> List[str]:
-        """Génère des recommandations d'amélioration"""
+    def _generate_recommendations(self, radon_metrics, lizard_metrics, ast_metrics):
         recommendations = []
 
-        if "cyclomatic_complexity" in radon_metrics:
-            avg_cc = radon_metrics["cyclomatic_complexity"].get("average", 0)
-            if avg_cc > 7:
-                recommendations.append("Refactor complex functions into smaller, single-purpose functions")
+        avg_cc = radon_metrics.get("cyclomatic_complexity", {}).get("average", 0)
+        max_cc = radon_metrics.get("cyclomatic_complexity", {}).get("max", 0)
+        if avg_cc > 7:
+            recommendations.append("Refactor functions with high cyclomatic complexity")
+        if max_cc > 12:
+            recommendations.append("Simplify the most complex functions")
 
-        if "maintainability_index" in radon_metrics:
-            mi = radon_metrics["maintainability_index"]
-            if mi < 70:
-                recommendations.append("Add comments and improve code documentation")
+        mi = radon_metrics.get("maintainability_index", 100)
+        if mi < 70:
+            recommendations.append("Add comments and improve code documentation")
+
+        avg_nloc = lizard_metrics.get("average_nloc", 0)
+        if avg_nloc > 20:
+            recommendations.append("Break long functions into smaller, focused methods")
+
+        max_depth = ast_metrics.get("max_depth", 0)
+        if max_depth > 3:
+            recommendations.append("Reduce nested loops and conditionals for readability")
+
+        for func in lizard_metrics.get("function_metrics", []):
+            if func.get("parameter_count", 0) > 5:
+                recommendations.append(f"Reduce parameters for function '{func['name']}'")
 
         return recommendations
 
